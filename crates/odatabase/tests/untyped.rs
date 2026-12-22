@@ -84,6 +84,46 @@ async fn metadata(app: App) {
     assert_eq!(doc["Untyped"]["Rule"]["definition"]["$Type"], "Edm.Untyped");
 }
 
+/// Postgres can't store U+0000, in text or in JSON. SQLite can.
+async fn nul_characters(app: App) {
+    let bodies = [
+        json!({"id": 90, "name": "a\u{0}b", "definition": 1}),
+        json!({"id": 91, "name": "n", "definition": {"k": "a\u{0}b"}}),
+    ];
+    for body in bodies {
+        let r = write(&app, Method::POST, "Rules", body).await;
+        let status = r.status.as_u16();
+        assert!(matches!(status, 201 | 400), "{status}: {}", r.text());
+    }
+    let status = app.status("Rules?$filter=name eq 'a%00b'").await;
+    assert!(matches!(status, 200 | 400), "{status}");
+}
+
+/// JSON strings nested in the marker key serde_json uses internally once bypassed its depth
+/// limit and overflowed the stack, which ends the process (RUSTSEC-2026-0650).
+async fn deeply_nested_body(app: App) {
+    let mut body = "1".to_owned();
+    for _ in 0..400 {
+        let text = format!("{}{body}{}", "[".repeat(120), "]".repeat(120))
+            .replace('\\', "\\u005c")
+            .replace('"', "\\u0022");
+        body = format!("{{\"$serde_json::private::RawValue\":\"{text}\"}}");
+    }
+    let json = [("content-type", "application/json")];
+    for uri in ["Rules", "$batch"] {
+        let r = app.request(Method::POST, uri, &json, &body).await;
+        assert_eq!(r.status.as_u16(), 400, "{uri}: {}", r.text());
+    }
+}
+
+async fn huge_skiptoken(app: App) {
+    let uri = "Rules?$skiptoken=18446744073709551615";
+    assert_eq!(app.status(uri).await, 400);
+    // The largest offset a database takes is only past the end.
+    let page = app.ok("Rules?$skiptoken=9223372036854775807").await;
+    assert_eq!(page["value"], json!([]));
+}
+
 async fn reads(app: App) {
     let r = app.ok("Rules(1)").await;
     assert_eq!(
@@ -222,5 +262,13 @@ macro_rules! untyped_scenarios {
 
 mod scenario {
     use super::*;
-    untyped_scenarios!(metadata, reads, filters, writes);
+    untyped_scenarios!(
+        metadata,
+        reads,
+        filters,
+        writes,
+        nul_characters,
+        deeply_nested_body,
+        huge_skiptoken,
+    );
 }

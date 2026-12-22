@@ -180,6 +180,31 @@ async fn handler_sees_the_constraint(app: App, postgres: bool) {
     assert_eq!(r.json()["error"]["message"], expected);
 }
 
+/// Postgres stops one of two colliding transactions. A trigger raises the same errors, without
+/// the race.
+#[tokio::test]
+async fn collisions_can_be_retried() {
+    if !common::postgres_can_run() {
+        return;
+    }
+    let server = common::PostgresServer::start().await;
+    let pool = server.pool(SCHEMA).await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION collide() RETURNS trigger AS $$
+         BEGIN RAISE EXCEPTION 'collision' USING ERRCODE = NEW.email; END $$ LANGUAGE plpgsql;
+         CREATE TRIGGER collide BEFORE INSERT ON account
+           FOR EACH ROW EXECUTE FUNCTION collide();",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let app = App::new(service(pool.into()));
+    for code in ["40001", "40P01", "55P03"] {
+        let r = post(&app, json!({"id": 5, "email": code, "balance": 0})).await;
+        assert_eq!(r.status.as_u16(), 503, "{code}: {}", r.text());
+    }
+}
+
 macro_rules! constraint_scenarios {
     ($($name:ident),* $(,)?) => {
         $(

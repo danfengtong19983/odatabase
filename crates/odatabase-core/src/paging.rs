@@ -66,14 +66,17 @@ impl PagingProvider for OffsetPaging {
                 let at: u64 = t
                     .parse()
                     .map_err(|_| ODataError::bad_request("invalid $skiptoken"))?;
-                if at < client_skip {
+                // Databases take offsets as signed 64-bit integers.
+                if at < client_skip || i64::try_from(at).is_err() {
                     return Err(ODataError::bad_request("invalid $skiptoken"));
                 }
                 at
             }
             None => client_skip,
         };
-        let remaining = r.top.map(|top| (client_skip + top).saturating_sub(start));
+        let remaining = r
+            .top
+            .map(|top| client_skip.saturating_add(top).saturating_sub(start));
         let size = match (self.page_size, r.max_page_size) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -81,7 +84,7 @@ impl PagingProvider for OffsetPaging {
         let applied = r.max_page_size.is_some_and(|m| size == Some(m));
         let (top, next) = match (size, remaining) {
             (Some(size), Some(rem)) if rem <= size => (Some(rem), None),
-            (Some(size), _) => (Some(size), Some((start + size).to_string())),
+            (Some(size), _) => (Some(size), Some(start.saturating_add(size).to_string())),
             (None, rem) => (rem, None),
         };
         Ok(PageResult {
@@ -156,5 +159,14 @@ mod tests {
             claims: &claims,
         };
         assert_eq!(OffsetPaging::default().page(&r).unwrap_err().status, 400);
+        for token in ["-1", "x", "9223372036854775808", "18446744073709551615"] {
+            let r = PageRequest {
+                skip: None,
+                skiptoken: Some(token),
+                ..r
+            };
+            let error = OffsetPaging::default().page(&r).unwrap_err();
+            assert_eq!(error.status, 400, "{token}");
+        }
     }
 }

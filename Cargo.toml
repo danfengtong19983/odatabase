@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "Apache-2.0"
 rust-version = "1.94"
@@ -12,13 +12,13 @@ keywords = ["odata", "rest", "api", "sql", "postgres"]
 categories = ["web-programming::http-server", "database"]
 
 [workspace.dependencies]
-odatabase-edm = { path = "crates/odatabase-edm", version = "0.2.0" }
-odatabase-macros = { path = "crates/odatabase-macros", version = "0.2.0" }
-odatabase-uri = { path = "crates/odatabase-uri", version = "0.2.0" }
-odatabase-sql = { path = "crates/odatabase-sql", version = "0.2.0" }
-odatabase-core = { path = "crates/odatabase-core", version = "0.2.0" }
-odatabase-axum = { path = "crates/odatabase-axum", version = "0.2.0" }
-odatabase = { path = "crates/odatabase", version = "0.2.0" }
+odatabase-edm = { path = "crates/odatabase-edm", version = "0.2.1" }
+odatabase-macros = { path = "crates/odatabase-macros", version = "0.2.1" }
+odatabase-uri = { path = "crates/odatabase-uri", version = "0.2.1" }
+odatabase-sql = { path = "crates/odatabase-sql", version = "0.2.1" }
+odatabase-core = { path = "crates/odatabase-core", version = "0.2.1" }
+odatabase-axum = { path = "crates/odatabase-axum", version = "0.2.1" }
+odatabase = { path = "crates/odatabase", version = "0.2.1" }
 
 async-trait = "0.1"
 axum = "0.8.9"
@@ -36,8 +36,10 @@ rust_decimal = "1.43"
 sea-query = { version = "1.0.2", features = ["with-chrono", "with-uuid", "with-rust_decimal"] }
 sea-query-sqlx = { version = "0.9.1", features = ["with-chrono", "with-uuid", "with-rust_decimal", "runtime-tokio"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
-sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "chrono", "uuid", "rust_decimal"] }
+# 1.0.157 fixes a stack overflow on untrusted JSON, RUSTSEC-2026-0650.
+serde_json = { version = "1.0.157", features = ["preserve_order", "arbitrary_precision"] }
+# 0.9.1 allows the libsqlite3-sys that fixes RUSTSEC-2026-0459.
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "chrono", "uuid", "rust_decimal"] }
 syn = { version = "3", features = ["full"] }
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15", features = ["postgres"] }

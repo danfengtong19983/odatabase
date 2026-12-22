@@ -59,6 +59,14 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 - **Changelog.** Add a line to the Unreleased section of [CHANGELOG.md](CHANGELOG.md) for any
   change users will notice, and say how to migrate if it breaks something.
 
+## Dependencies
+
+CI builds with `Cargo.lock`, but users get the newest compatible versions.
+[weekly.yml](.github/workflows/weekly.yml) tests those, checks them for advisories, and builds
+the published crate in a new project. If it fails, update the lockfile and fix what broke, and
+raise the version in `Cargo.toml` if older versions of the dependency aren't safe. Use only the
+documented API of dependencies: `#[doc(hidden)]` items can go away in any release.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the Apache License 2.0,
