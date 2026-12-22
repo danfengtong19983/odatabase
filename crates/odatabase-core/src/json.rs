@@ -29,7 +29,7 @@ impl Writer<'_> {
             Value::Single(f) => float(f64::from(*f), v),
             Value::Double(f) => float(*f, v),
             Value::Decimal(_) if self.format.ieee754 => Json::String(v.to_text()),
-            Value::Decimal(_) => Number::from_string_unchecked(v.to_text()).into(),
+            Value::Decimal(_) => exact_number(v),
             Value::Binary(b) => Json::String(URL_SAFE_NO_PAD.encode(b)),
             Value::Json(doc) => doc.clone(),
             Value::Geo(text) => {
@@ -204,11 +204,19 @@ pub fn etag_header(v: &Value) -> String {
     format!("W/\"{}\"", encode(&v.to_text()))
 }
 
+/// The number `v` with exactly the digits of its text form, which a conversion to `f64` could
+/// change.
+fn exact_number(v: &Value) -> Json {
+    let text = v.to_text();
+    text.parse::<Number>()
+        .map_or(Json::String(text), Json::Number)
+}
+
 fn float(f: f64, v: &Value) -> Json {
     match Number::from_f64(f) {
         Some(n) if f.is_finite() => match v {
             // f32 widens with noise: its shortest text form is what was stored.
-            Value::Single(_) => Number::from_string_unchecked(v.to_text()).into(),
+            Value::Single(_) => exact_number(v),
             _ => n.into(),
         },
         _ => Json::String(v.to_text()),

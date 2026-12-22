@@ -1,0 +1,50 @@
+name: Weekly
+# CI builds with Cargo.lock, but users get the newest compatible dependencies. This finds
+# releases and advisories that break them while nothing changes here.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  latest-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11
+        with:
+          toolchain: stable
+      - run: cargo update
+      - run: cargo test --workspace
+
+  # Both the lockfile in the repository and the versions users get.
+  advisories:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [locked, latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11
+        with:
+          toolchain: stable
+      - if: matrix.dependencies == 'latest'
+        run: cargo update
+      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+        with:
+          command: check advisories
+
+  # The crate as published, in a new project.
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11
+        with:
+          toolchain: stable
+      - run: cargo new install-check
+      - run: cargo add odatabase
+        working-directory: install-check
+      - run: cargo check
+        working-directory: install-check

@@ -5,6 +5,22 @@ before 1.0, a minor version may break the API, and its entry says how to migrate
 
 ## Unreleased
 
+## 0.2.1 - 2026-12-22
+
+- **Security:** a JSON request body of a few megabytes could overflow the stack and end the
+  process ([RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650) in `serde_json`).
+  odatabase now requires `serde_json` 1.0.157, which refuses such a body, so it answers 400.
+  Every earlier version is affected.
+- **Security:** odatabase now requires `sqlx` 0.9.1, which allows the SQLite library that fixes
+  [RUSTSEC-2026-0459](https://rustsec.org/advisories/RUSTSEC-2026-0459). New projects get it. In
+  an existing one, run `cargo update -p libsqlite3-sys`.
+- **Fix:** odatabase compiles with `serde_json` 1.0.157. Earlier versions don't, so adding them
+  to a new project fails.
+- **Fix:** a `$skiptoken` too large for a row offset answers 400 instead of panicking.
+- **Fix:** on Postgres, a string with the character U+0000 answers 400 instead of 500.
+- **Fix:** on Postgres, a deadlock, a serialization failure or an unavailable lock answers 503
+  instead of 500, so clients know the request can be sent again.
+
 ## 0.2.0 - 2026-11-23
 
 - **Open types.** `#[odata(open_type(column = "..."))]` keeps an entity type's dynamic

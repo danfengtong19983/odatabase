@@ -86,10 +86,20 @@ fn database_status(e: &sqlx::Error) -> (u16, String) {
             // A row-level security policy refused the row.
             "42501" => return (403, "the row is not accessible".into()),
             "57014" => return (503, "the query took too long".into()),
+            // Transactions collided, and Postgres stopped this one: serialization failure,
+            // deadlock, lock not available. Sending the request again can succeed.
+            "40001" | "40P01" | "55P03" => return (503, "the service is busy".into()),
             // SQLite writers collided: busy, locked, and a stale read snapshot.
             "5" | "6" | "517" | "261" => return (503, "the service is busy".into()),
             "22P02" | "22003" | "22007" | "22008" => {
                 return (400, "a value is out of range for its type".into());
+            }
+            // Postgres text and jsonb can't hold U+0000.
+            "22021" | "22P05" => {
+                return (
+                    400,
+                    "a value has a character the database cannot store".into(),
+                );
             }
             _ => {}
         }
